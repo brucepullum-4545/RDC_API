@@ -1,0 +1,25 @@
+CREATE TABLE [dbo].[RdcCheckDeposit]
+(
+    [RdcCheckDepositID] BIGINT IDENTITY(1, 1) NOT NULL,
+    [RecordDateTime] DATETIME2 NOT NULL CONSTRAINT [DF_RdcCheckDeposit_RecordDateTime] DEFAULT (SYSUTCDATETIME()),
+    [LastUpdate] DATETIME2 NOT NULL CONSTRAINT [DF_RdcCheckDeposit_LastUpdate] DEFAULT (SYSUTCDATETIME()),
+    [BankingDate] DATE NOT NULL CONSTRAINT [DF_RdcCheckDeposit_BankingDate] DEFAULT (CONVERT(DATE, SYSUTCDATETIME())),
+    [SiteID] INT NOT NULL,
+    [AccountOrderItemID] INT NOT NULL,
+    [AccountNumber] VARCHAR(50) NOT NULL,
+    [RoutingNumber] VARCHAR(50) NOT NULL,
+    [CheckNumber] VARCHAR(50) NOT NULL,
+    [Amount] MONEY NOT NULL,
+    [EmployeeID] INT NOT NULL,
+    [StatusTypeID] INT NOT NULL,
+    [DeviceID] VARCHAR(50) NOT NULL,
+    [AppVersion] VARCHAR(50) NOT NULL,
+    [IPAddress] VARCHAR(50) NOT NULL,
+    [ImageFingerprintSha256] CHAR(64) NOT NULL,
+    [FrontImageStoredPath] NVARCHAR(1024) NOT NULL,
+    [RearImageStoredPath] NVARCHAR(1024) NOT NULL,
+    [SubmissionGuid] UNIQUEIDENTIFIER NULL,
+    [DepositAccountNumber] VARCHAR(17) NULL,
+    CONSTRAINT [PK_RdcCheckDeposit] PRIMARY KEY CLUSTERED ([RdcCheckDepositID] ASC),
+    CONSTRAINT [FK_RdcCheckDeposit_StatusType] FOREIGN KEY ([StatusTypeID]) REFERENCES [dbo].[RdcCheckDepositStatusType] ([StatusTypeID])
+);

@@ -1,0 +1,25 @@
+<Project Sdk="MSBuild.Sdk.SqlProj/4.0.1">
+  <!--
+    Workflow (greenfield + ongoing):
+    - Declarative schema: dbo/Tables, dbo/Views, etc. — dotnet build produces RDC_API.Database.dacpac.
+    - SqlPackage /publish compares dacpac to target DB and generates ALTER for structural drift.
+    - Reference data & idempotent data fixes: Post-Deployment/ReferenceData + Script.PostDeployment.sql (:r includes).
+    - Rare ordering / one-time prep: Pre-Deployment/Script.PreDeployment.sql.
+    - Host secrets (connection strings) stay in app config / Key Vault, not in this project.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <SqlServerVersion>SqlAzure</SqlServerVersion>
+    <RecoveryModel>Simple</RecoveryModel>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <NoWarn>$(NoWarn);SQLPROJ0002</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PostDeploy Include="Post-Deployment\Script.PostDeployment.sql" />
+    <PreDeploy Include="Pre-Deployment\Script.PreDeployment.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Pre-Deployment\**\*" />
+    <None Include="Post-Deployment\**\*" />
+  </ItemGroup>
+</Project>

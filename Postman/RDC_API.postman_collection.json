@@ -1,0 +1,134 @@
+{
+	"info": {
+		"_postman_id": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
+		"name": "RDC API",
+		"description": "Automated API tests for RDC_API.\n\n**Structure:** Each folder is named after the ASP.NET controller that owns the endpoints inside it (e.g. `HealthController`). Add a new folder when you add a controller; add a request + tests for each action.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "https://localhost:7049",
+			"type": "string"
+		},
+		{
+			"key": "accessToken",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "HealthController",
+			"description": "Routes from `HealthController` (`api/v1/[controller]`).",
+			"item": [
+				{
+					"name": "Get application health",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.be.json;",
+									"});",
+									"",
+									"pm.test('Body matches HealthStatusDto', function () {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body, 'isHealthy').to.have.property('isHealthy');",
+									"    pm.expect(body.isHealthy, 'isHealthy true').to.eql(true);",
+									"    pm.expect(body, 'serviceName').to.have.property('serviceName');",
+									"    pm.expect(body.serviceName, 'serviceName value').to.eql('RDC_API');",
+									"    pm.expect(body, 'checkedAtUtc').to.have.property('checkedAtUtc');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": "{{baseUrl}}/api/v1/Health",
+						"description": "`HealthController.GetAsync` — returns health via service/repository layers."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "CheckCaptureController",
+			"description": "Multipart check capture from iPad (`api/v1/[controller]`). Requires **Bearer JWT** — set collection variable `accessToken` (OIDC access token for this API audience). Attach **FrontImage** and **RearImage** as TIFF files meeting WFED Appendix B for a 200 response.",
+			"item": [
+				{
+					"name": "Submit check capture (multipart)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON when successful', function () {",
+									"    if (pm.response.code === 200) {",
+									"        pm.response.to.be.json;",
+									"        const body = pm.response.json();",
+									"        pm.expect(body).to.have.property('rdcCheckDepositId');",
+									"        pm.expect(body).to.have.property('submissionGuid');",
+									"    }",
+									"});",
+									"",
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{accessToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{ "key": "CapturedByEmployeeId", "value": "10001", "type": "text", "description": "Display only; RDC EmployeeID is sent as EmployeeId." },
+								{ "key": "PropertyLocationId", "value": "SAMPLE-PROPERTY-001", "type": "text" },
+								{ "key": "SiteId", "value": "1001", "type": "text", "description": "RDC SiteID (integer)." },
+								{ "key": "EmployeeId", "value": "10001", "type": "text", "description": "RDC EmployeeID (integer)." },
+								{ "key": "DeviceId", "value": "ipad-sample", "type": "text" },
+								{ "key": "AppVersion", "value": "1.0.0", "type": "text" },
+								{ "key": "WellsFargoCreditAccountNumber", "value": "", "type": "text", "disabled": true },
+								{ "key": "MicrRoutingNumber", "value": "121000248", "type": "text" },
+								{ "key": "MicrAccountNumber", "value": "1234567890", "type": "text" },
+								{ "key": "MicrCheckNumber", "value": "1001", "type": "text" },
+								{ "key": "MicrAmount", "value": "125.50", "type": "text" },
+								{ "key": "MicrExternalProcessingCode", "value": "", "type": "text", "disabled": true },
+								{ "key": "FrontImage", "type": "file", "src": "" },
+								{ "key": "RearImage", "type": "file", "src": "" }
+							]
+						},
+						"url": "{{baseUrl}}/api/v1/CheckCapture",
+						"description": "`CheckCaptureController.SubmitAsync` — validates employee, property, DDA resolution, MICR, TIFF/WFED image rules, and duplicate image pairs."
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}
