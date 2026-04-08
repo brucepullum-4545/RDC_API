@@ -11,6 +11,12 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <SqlServerVersion>SqlAzure</SqlServerVersion>
     <RecoveryModel>Simple</RecoveryModel>
+    <!--
+      MSBuild.Sdk.SqlProj selects its DacpacTool TFM from the SDK's bundled runtime version.
+      When building with preview SDKs (e.g., net10/11 RC), the tool may require a stable runtime that isn't installed.
+      Pin the tool to net9.0 for compatibility while the app targets net10.0.
+    -->
+    <BundledNETCoreAppTargetFrameworkVersion>9.0</BundledNETCoreAppTargetFrameworkVersion>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <NoWarn>$(NoWarn);SQLPROJ0002</NoWarn>
   </PropertyGroup>

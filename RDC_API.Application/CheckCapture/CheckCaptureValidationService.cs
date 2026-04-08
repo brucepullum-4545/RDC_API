@@ -156,7 +156,8 @@ public sealed class CheckCaptureValidationService : ICheckCaptureValidationServi
     }
 
     /// <summary>
-    /// Validates WFED Appendix B rules; if a side fails, attempts raster→TIFF conversion and re-validates (same path as <c>convert-to-wfed-tiff</c>).
+    /// Produces WFED Appendix B TIFFs for both sides. Non-TIFF uploads (e.g. PNG/JPEG) are converted first, then validated.
+    /// TIFF uploads that already pass validation are left unchanged; non-compliant TIFFs are converted and re-validated (same converter as <c>POST …/convert-to-wfed-tiff</c>).
     /// </summary>
     private async Task<Result<(byte[] Front, byte[] Rear)>> NormalizeImagesToWfedTiffAsync(
         byte[] frontBytes,
@@ -186,6 +187,11 @@ public sealed class CheckCaptureValidationService : ICheckCaptureValidationServi
         CancellationToken cancellationToken)
     {
         var field = isFront ? nameof(CheckCapturePayload.FrontImageTiff) : nameof(CheckCapturePayload.RearImageTiff);
+
+        // Rasters (PNG/JPEG, etc.): convert first, then validate — do not run TIFF/WFED checks on raw bytes.
+        if (!LooksLikeTiff(bytes))
+            return await ConvertToWfedTiffAndValidateAsync(bytes, isFront, field, priorValidationErrors: null, cancellationToken);
+
         var first = isFront
             ? await _imageValidator.ValidateFrontImageAsync(bytes, cancellationToken)
             : await _imageValidator.ValidateRearImageAsync(bytes, cancellationToken);
@@ -193,16 +199,31 @@ public sealed class CheckCaptureValidationService : ICheckCaptureValidationServi
         if (first.IsSuccess)
             return Result.Success(bytes);
 
+        return await ConvertToWfedTiffAndValidateAsync(
+            bytes,
+            isFront,
+            field,
+            first.ValidationErrors,
+            cancellationToken);
+    }
+
+    private async Task<Result<byte[]>> ConvertToWfedTiffAndValidateAsync(
+        byte[] sourceBytes,
+        bool isFront,
+        string field,
+        IEnumerable<ValidationError>? priorValidationErrors,
+        CancellationToken cancellationToken)
+    {
         byte[] converted;
         try
         {
-            converted = _tiffConverter.ConvertToWfedTiff(bytes);
+            converted = _tiffConverter.ConvertToWfedTiff(sourceBytes);
         }
         catch (Exception)
         {
             var errs = new List<ValidationError>();
-            if (first.ValidationErrors is not null)
-                errs.AddRange(first.ValidationErrors);
+            if (priorValidationErrors is not null)
+                errs.AddRange(priorValidationErrors);
             errs.Add(ValidationErrors.Field(field, "Image could not be decoded or converted to WFED-compliant TIFF."));
             return Result<byte[]>.Invalid(errs);
         }
@@ -215,6 +236,10 @@ public sealed class CheckCaptureValidationService : ICheckCaptureValidationServi
             ? Result.Success(converted)
             : Result<byte[]>.Invalid(second.ValidationErrors ?? []);
     }
+
+    private static bool LooksLikeTiff(ReadOnlySpan<byte> bytes) =>
+        bytes.Length >= 4 &&
+        ((bytes[0] == 0x49 && bytes[1] == 0x49) || (bytes[0] == 0x4D && bytes[1] == 0x4D));
 
     private static Result ValidateBasicPayload(CheckCapturePayload payload)
     {

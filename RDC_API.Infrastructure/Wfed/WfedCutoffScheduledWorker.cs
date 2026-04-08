@@ -32,6 +32,7 @@ public sealed class WfedCutoffScheduledWorker : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _logger.LogInformation("WFED scheduled worker started.");
         while (!stoppingToken.IsCancellationRequested)
         {
             var opts = _options.CurrentValue;
@@ -87,6 +88,13 @@ public sealed class WfedCutoffScheduledWorker : BackgroundService
             var bankingDate = _scheduleCalculator.GetDefaultBankingDate(_options.CurrentValue.TimeZoneId);
             var dryRun = _options.CurrentValue.ScheduledDryRun;
 
+            _logger.LogInformation(
+                "WFED scheduled run starting; BankingDate={BankingDate}; DryRun={DryRun}; TimeZone={TimeZoneId}; LocalTimeOfDay={LocalTimeOfDay}",
+                bankingDate,
+                dryRun,
+                _options.CurrentValue.TimeZoneId,
+                _options.CurrentValue.LocalTimeOfDay);
+
             _scheduleState.RecordRunStarted("Scheduled", bankingDate);
             try
             {
@@ -115,5 +123,6 @@ public sealed class WfedCutoffScheduledWorker : BackgroundService
                 _logger.LogError(ex, "WFED scheduled cutoff threw for {BankingDate}", bankingDate);
             }
         }
+        _logger.LogInformation("WFED scheduled worker stopped.");
     }
 }

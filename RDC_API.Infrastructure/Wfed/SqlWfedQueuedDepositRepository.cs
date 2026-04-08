@@ -5,7 +5,7 @@ using RDC_API.Application.Wfed.Batch;
 
 namespace RDC_API.Infrastructure.Wfed;
 
-/// <summary>Reads <c>dbo.RdcCheckDeposit</c> for WFED batching (Dapper).</summary>
+/// <summary>Reads <c>rdc.CheckDeposit</c> for WFED batching (Dapper).</summary>
 public sealed class SqlWfedQueuedDepositRepository : IWfedQueuedDepositRepository
 {
     private readonly string _connectionString;
@@ -37,7 +37,7 @@ public sealed class SqlWfedQueuedDepositRepository : IWfedQueuedDepositRepositor
                 ImageFingerprintSha256 AS ImageFingerprintSha256Hex,
                 EmployeeID AS EmployeeId,
                 SubmissionGuid
-            FROM dbo.RdcCheckDeposit
+            FROM [rdc].[CheckDeposit]
             WHERE StatusTypeID = 1
               AND BankingDate = @BankingDate
             ORDER BY RdcCheckDepositID;
@@ -72,7 +72,7 @@ public sealed class SqlWfedQueuedDepositRepository : IWfedQueuedDepositRepositor
                 ImageFingerprintSha256 AS ImageFingerprintSha256Hex,
                 EmployeeID AS EmployeeId,
                 SubmissionGuid
-            FROM dbo.RdcCheckDeposit
+            FROM [rdc].[CheckDeposit]
             WHERE RdcCheckDepositID IN @Ids
             ORDER BY RdcCheckDepositID;
             """;

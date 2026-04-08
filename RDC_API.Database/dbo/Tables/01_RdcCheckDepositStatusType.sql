@@ -1,4 +1,4 @@
-CREATE TABLE [dbo].[RdcCheckDepositStatusType]
+CREATE TABLE [rdc].[CheckDepositStatusType]
 (
     [StatusTypeID] INT NOT NULL,
     [Code] NVARCHAR(32) NOT NULL,

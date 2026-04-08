@@ -1,4 +1,4 @@
-CREATE TABLE [dbo].[RdcCheckDeposit]
+CREATE TABLE [rdc].[CheckDeposit]
 (
     [RdcCheckDepositID] BIGINT IDENTITY(1, 1) NOT NULL,
     [RecordDateTime] DATETIME2 NOT NULL CONSTRAINT [DF_RdcCheckDeposit_RecordDateTime] DEFAULT (SYSUTCDATETIME()),
@@ -21,5 +21,5 @@ CREATE TABLE [dbo].[RdcCheckDeposit]
     [SubmissionGuid] UNIQUEIDENTIFIER NULL,
     [DepositAccountNumber] VARCHAR(17) NULL,
     CONSTRAINT [PK_RdcCheckDeposit] PRIMARY KEY CLUSTERED ([RdcCheckDepositID] ASC),
-    CONSTRAINT [FK_RdcCheckDeposit_StatusType] FOREIGN KEY ([StatusTypeID]) REFERENCES [dbo].[RdcCheckDepositStatusType] ([StatusTypeID])
+    CONSTRAINT [FK_RdcCheckDeposit_StatusType] FOREIGN KEY ([StatusTypeID]) REFERENCES [rdc].[CheckDepositStatusType] ([StatusTypeID])
 );

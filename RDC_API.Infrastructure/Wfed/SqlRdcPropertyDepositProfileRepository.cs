@@ -43,7 +43,7 @@ public sealed class SqlRdcPropertyDepositProfileRepository : IRdcPropertyDeposit
                 [ImmediateOriginName],
                 [CompanyDiscretionaryData],
                 [RowVersion]
-            FROM [dbo].[RdcPropertyDepositProfile]
+            FROM [rdc].[PropertyDepositProfile]
             WHERE [SiteID] = @SiteID AND [IsActive] = 1;
             """;
 
@@ -79,7 +79,7 @@ public sealed class SqlRdcPropertyDepositProfileRepository : IRdcPropertyDeposit
                 [ImmediateOriginName],
                 [CompanyDiscretionaryData],
                 [RowVersion]
-            FROM [dbo].[RdcPropertyDepositProfile]
+            FROM [rdc].[PropertyDepositProfile]
             WHERE [PropertyLocationKey] = @PropertyLocationKey AND [IsActive] = 1;
             """;
 

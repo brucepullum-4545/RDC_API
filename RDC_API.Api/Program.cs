@@ -1,8 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.OpenApi.Models;
 using RDC_API.Api.DependencyInjection;
+using RDC_API.Api.Logging;
 using RDC_API.Api.Middleware;
 using RDC_API.Application.DependencyInjection;
 using RDC_API.Application.Development;
@@ -21,6 +25,31 @@ if (localTestSession is not null)
 var devOpts = builder.Configuration.GetSection(DevelopmentTestingOptions.SectionName).Get<DevelopmentTestingOptions>()
     ?? new DevelopmentTestingOptions();
 
+if (builder.Environment.IsDevelopment())
+{
+    var modesSelected = (devOpts.DevLocalJSON ? 1 : 0) + (devOpts.DevLocalDb ? 1 : 0) + (devOpts.DevClientDb ? 1 : 0);
+    if (modesSelected > 1)
+        throw new InvalidOperationException(
+            "Only one of Development:DevLocalJSON, Development:DevLocalDb, or Development:DevClientDb can be true.");
+
+    // Select the active DB connection string for SQL-backed repositories.
+    // Repositories read ConnectionStrings:RdcDatabase; we populate it based on the chosen mode.
+    var selected =
+        devOpts.DevClientDb
+            ? (builder.Configuration.GetConnectionString("RdcDatabaseClient") ?? builder.Configuration.GetConnectionString("RdcDatabase"))
+            : devOpts.DevLocalDb
+                ? (builder.Configuration.GetConnectionString("RdcDatabaseLocal") ?? builder.Configuration.GetConnectionString("RdcDatabase"))
+                : builder.Configuration.GetConnectionString("RdcDatabase");
+
+    if (!string.IsNullOrWhiteSpace(selected))
+    {
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["ConnectionStrings:RdcDatabase"] = selected });
+    }
+}
+
+var activeRdcDbConnection = builder.Configuration.GetConnectionString("RdcDatabase");
+
 var loggerConfig = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext();
@@ -32,13 +61,17 @@ if (!string.IsNullOrWhiteSpace(aiConnectionString))
     loggerConfig.WriteTo.ApplicationInsights(aiConnectionString, TelemetryConverter.Traces);
 }
 
-if (localTestSession is not null && devOpts.DevLogging)
+if (localTestSession is not null && devOpts.DevJSONLogging)
 {
     var logFile = Path.Combine(localTestSession.LogDataDirectory, "rdc-api-.log");
     loggerConfig = loggerConfig.WriteTo.File(
         logFile,
         rollingInterval: Serilog.RollingInterval.Day,
         shared: true);
+}
+else if (!string.IsNullOrWhiteSpace(activeRdcDbConnection))
+{
+    loggerConfig = loggerConfig.WriteTo.Sink(new SqlServerLogEventSink(activeRdcDbConnection));
 }
 
 Log.Logger = loggerConfig.CreateLogger();
@@ -92,6 +125,19 @@ if (corsOrigins.Length > 0)
 
 var app = builder.Build();
 
+Log.Information(
+    "RDC_API startup configuration: {EnvironmentName}; DevelopmentFlags={@Flags}; DbConnection={@DbConnection}",
+    builder.Environment.EnvironmentName,
+    new
+    {
+        devOpts.DevLocalJSON,
+        devOpts.DevJSONLogging,
+        devOpts.DevLocalDb,
+        devOpts.DevClientDb,
+        devOpts.DevLocalFileSave
+    },
+    SanitizeConnectionString(activeRdcDbConnection));
+
 if (localTestSession is not null)
 {
     Log.Information(
@@ -104,6 +150,40 @@ app.UseForwardedHeaders();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        var ex = context.Features.Get<IExceptionHandlerPathFeature>()?.Error;
+        var endpoint = context.GetEndpoint()?.DisplayName;
+        var correlationId = context.Items.TryGetValue(CorrelationIdMiddleware.HttpContextItemKey, out var v) ? v?.ToString() : null;
+
+        if (ex is not null)
+        {
+            Log.Error(
+                ex,
+                "Unhandled exception for {Method} {Path}; Endpoint={Endpoint}; CorrelationId={CorrelationId}",
+                context.Request.Method,
+                context.Request.Path.Value,
+                endpoint,
+                correlationId);
+        }
+
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            context.Response.ContentType = "application/problem+json";
+            await context.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status500InternalServerError,
+                    Title = "An unexpected error occurred.",
+                    Detail = "Check application logs with correlation id for details."
+                });
+        }
+    });
+});
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
@@ -114,6 +194,14 @@ app.UseSerilogRequestLogging(options =>
 {
     options.MessageTemplate =
         "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms";
+    options.EnrichDiagnosticContext = (diagnostics, httpContext) =>
+    {
+        diagnostics.Set("EndpointName", httpContext.GetEndpoint()?.DisplayName ?? "unknown");
+        diagnostics.Set("CorrelationId",
+            httpContext.Items.TryGetValue(CorrelationIdMiddleware.HttpContextItemKey, out var v) ? v?.ToString() : null);
+        diagnostics.Set("RequestHost", httpContext.Request.Host.Value);
+        diagnostics.Set("RequestScheme", httpContext.Request.Scheme);
+    };
     options.GetLevel = (httpContext, _, ex) =>
     {
         if (httpContext.Request.Path.StartsWithSegments("/healthz"))
@@ -128,10 +216,13 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
-
+// CORS must run before UseHttpsRedirection; otherwise redirect responses omit Access-Control-Allow-Origin and browsers block the SPA (e.g. localhost:4200 → API).
 if (corsOrigins.Length > 0)
     app.UseCors("ConfiguredOrigins");
+
+// In Development, HTTP-only Kestrel (e.g. port 5015) is typical for local tools; skip redirect to avoid breaking same-origin/CORS with ng serve.
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
 
 app.Use(async (context, next) =>
 {
@@ -157,4 +248,26 @@ try
 finally
 {
     Log.CloseAndFlush();
+}
+
+static object? SanitizeConnectionString(string? connectionString)
+{
+    if (string.IsNullOrWhiteSpace(connectionString))
+        return null;
+
+    try
+    {
+        var csb = new SqlConnectionStringBuilder(connectionString);
+        return new
+        {
+            csb.DataSource,
+            csb.InitialCatalog,
+            Authentication = csb.IntegratedSecurity ? "IntegratedSecurity" : "SqlLogin",
+            csb.TrustServerCertificate
+        };
+    }
+    catch
+    {
+        return new { Connection = "Unparseable" };
+    }
 }

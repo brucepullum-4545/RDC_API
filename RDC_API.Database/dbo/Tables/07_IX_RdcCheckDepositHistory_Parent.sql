@@ -1,2 +1,2 @@
 CREATE NONCLUSTERED INDEX [IX_RdcCheckDepositHistory_Parent]
-    ON [dbo].[RdcCheckDepositHistory] ([RdcCheckDepositID] ASC);
+    ON [rdc].[CheckDepositHistory] ([RdcCheckDepositID] ASC);

@@ -1,4 +1,4 @@
-MERGE INTO [dbo].[RdcCheckDepositStatusType] AS [target]
+MERGE INTO [rdc].[CheckDepositStatusType] AS [target]
 USING (
     SELECT 1 AS [StatusTypeID], N'Queued' AS [Code], N'Queued' AS [DisplayName]
     UNION ALL SELECT 2, N'Processing', N'Processing'

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Linq;
 using System.Text;
+using RDC_API.Application.Wfed.Batch;
 using RDC_API.Application.Wfed.Format;
 
 namespace RDC_API.Infrastructure.Wfed.TestTransmission;
@@ -110,6 +112,139 @@ public static class WfedMinimalIclFileBuilder
         Write80(ms, fc99);
 
         return ms.ToArray();
+    }
+
+    /// <summary>
+    /// One nightly WFED proprietary file: single cash letter / single bundle containing every queued check.
+    /// For each check: type 61 (credit to that row’s <see cref="WfedQueuedDepositDetail.DepositAccountNumber"/> DDA),
+    /// then type 25 + front/rear images. Deposits are ordered by <see cref="WfedQueuedDepositDetail.SiteId"/>,
+    /// then <see cref="WfedQueuedDepositDetail.RdcCheckDepositId"/> so property groups appear together.
+    /// </summary>
+    /// <param name="deposits">One entry per queued row; TIFF bytes must already be WFED Appendix B.</param>
+    public static byte[] BuildNightlyCombined(
+        IReadOnlyList<(WfedQueuedDepositDetail Detail, byte[] FrontTiff, byte[] RearTiff)> deposits,
+        DateOnly businessDate)
+    {
+        if (deposits is null || deposits.Count == 0)
+            throw new ArgumentException("At least one deposit is required for a combined nightly file.", nameof(deposits));
+
+        var ordered = deposits
+            .OrderBy(x => x.Detail.SiteId)
+            .ThenBy(x => x.Detail.RdcCheckDepositId)
+            .ToList();
+
+        var yyyymmdd = businessDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var hhmm = DateTime.UtcNow.ToString("HHmm", CultureInfo.InvariantCulture);
+
+        const string immediateDestination = WfedWellKnownValues.WellsFargoImmediateDestinationRouting;
+        const string immediateOrigin = "123456789";
+        const string eceRouting = "123456789";
+
+        var ms = new MemoryStream(Math.Max(500_000, ordered.Count * 400_000));
+
+        Write80(ms, BuildFileHeader01(immediateDestination, immediateOrigin, yyyymmdd, hhmm));
+        Write80(ms, BuildCashLetterHeader10(
+            destinationRt: immediateDestination,
+            eceRt: eceRouting,
+            businessDate: yyyymmdd,
+            creationDate: yyyymmdd,
+            creationTime: hhmm,
+            cashLetterId: "20010001"));
+        Write80(ms, BuildBundleHeader20(
+            destinationRt: immediateDestination,
+            eceRt: eceRouting,
+            businessDate: yyyymmdd,
+            creationDate: yyyymmdd,
+            bundleId: "BUNDLE0001",
+            bundleSeq: 1));
+
+        long checkTotalCents = 0;
+        var n = ordered.Count;
+        for (var i = 0; i < n; i++)
+        {
+            var (detail, frontTiff, rearTiff) = ordered[i];
+            var dda = DigitsOnly(detail.DepositAccountNumber);
+            if (dda.Length is 0 or > 17)
+                throw new InvalidOperationException(
+                    $"RdcCheckDepositId {detail.RdcCheckDepositId}: DepositAccountNumber must be 1–17 digits for type 61 credit.");
+
+            var amountCents = ToAmountCents(detail.Amount);
+            checkTotalCents += amountCents;
+
+            ParsePayorRouting(detail.RoutingNumber, out var payorRt8, out var payorCheckDigit);
+            var onUs20 = FormatOnUs20FromMicr(detail.AccountNumber, detail.CheckNumber);
+            var isnCredit = PadIsn15(2 * i + 1);
+            var isnCheck = PadIsn15(2 * i + 2);
+
+            Write80(ms, BuildCredit61(dda, amountCents, isnCredit));
+            Write80(ms, BuildCheckDetail25(
+                payorRt8,
+                payorCheckDigit.ToString(),
+                onUs20,
+                amountCents,
+                isnCheck,
+                auxiliaryOnUs: null));
+            Write80(ms, BuildImageViewDetail50(eceRouting, yyyymmdd, viewSide: 0, compressedSize: frontTiff.Length));
+            ms.Write(BuildImageViewData52(eceRouting, yyyymmdd, isnCheck, frontTiff));
+            Write80(ms, BuildImageViewDetail50(eceRouting, yyyymmdd, viewSide: 1, compressedSize: rearTiff.Length));
+            ms.Write(BuildImageViewData52(eceRouting, yyyymmdd, isnCheck, rearTiff));
+        }
+
+        var bundleItemCount = 2 * n;
+        var bundleImage52Count = 2 * n;
+        var totalRecords = 6 + 6 * n;
+        var totalItems = 2 * n;
+
+        Write80(ms, BuildBundleControl70(bundleItemCount, checkTotalCents, bundleImage52Count));
+        Write80(ms, BuildCashLetterControl90(
+            bundleCount: 1,
+            itemCount: bundleItemCount,
+            checkTotalCents: checkTotalCents,
+            image52Count: bundleImage52Count));
+        Write80(ms, BuildFileControl99(
+            cashLetterCount: 1,
+            totalRecords: totalRecords,
+            totalItems: totalItems,
+            fileCheckTotalCents: checkTotalCents));
+
+        return ms.ToArray();
+    }
+
+    private static string PadIsn15(int sequence)
+    {
+        var s = sequence.ToString(CultureInfo.InvariantCulture);
+        if (s.Length > 15)
+            throw new InvalidOperationException("ISN sequence overflow for combined file (max 15 digits).");
+        return s.PadLeft(15, '0');
+    }
+
+    private static int ToAmountCents(decimal amount) =>
+        (int)Math.Round(amount * 100m, MidpointRounding.AwayFromZero);
+
+    private static string DigitsOnly(string? value) =>
+        string.Concat((value ?? string.Empty).Where(char.IsDigit));
+
+    private static void ParsePayorRouting(string? routingNumber, out string payorRt8, out char payorCheckDigit)
+    {
+        var d = DigitsOnly(routingNumber);
+        if (d.Length < 9)
+            d = d.PadLeft(9, '0');
+        else if (d.Length > 9)
+            d = d[..9];
+
+        payorRt8 = d[..8];
+        payorCheckDigit = d[8];
+    }
+
+    /// <summary>MICR on-us field (20 chars): digits from account + check, space-padded.</summary>
+    private static string FormatOnUs20FromMicr(string? accountNumber, string? checkNumber)
+    {
+        var a = DigitsOnly(accountNumber);
+        var c = DigitsOnly(checkNumber);
+        var combined = a + c;
+        if (combined.Length > 20)
+            combined = combined[..20];
+        return combined.PadRight(20);
     }
 
     /// <summary>

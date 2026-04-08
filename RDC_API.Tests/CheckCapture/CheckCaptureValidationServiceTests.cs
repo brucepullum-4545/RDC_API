@@ -84,7 +84,8 @@ public sealed class CheckCaptureValidationServiceTests
             bankingDate.Object,
             NullLogger<CheckCaptureValidationService>.Instance);
 
-        var payload = CreatePayload(front: [1, 2, 3], rear: [4, 5, 6]);
+        // TIFF little-endian magic (II) so normalization treats bytes as TIFF and uses the validator mock (not the converter).
+        var payload = CreatePayload(front: [0x49, 0x49, 0x2A, 0x00, 0x01], rear: [0x49, 0x49, 0x2A, 0x00, 0x02]);
 
         var first = await sut.ValidateAndRegisterAsync(payload, CancellationToken.None);
         var second = await sut.ValidateAndRegisterAsync(payload, CancellationToken.None);

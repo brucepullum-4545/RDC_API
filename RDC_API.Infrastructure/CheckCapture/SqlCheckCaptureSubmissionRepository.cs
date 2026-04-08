@@ -10,7 +10,7 @@ using RDC_API.Application.CheckCapture;
 namespace RDC_API.Infrastructure.CheckCapture;
 
 /// <summary>
-/// SQL Server persistence for <c>dbo.RdcCheckDeposit</c> with duplicate detection (MICR key + image hash) and status queued.
+/// SQL Server persistence for <c>rdc.CheckDeposit</c> with duplicate detection (MICR key + image hash) and status queued.
 /// </summary>
 public sealed class SqlCheckCaptureSubmissionRepository : ICheckCaptureSubmissionRepository
 {
@@ -171,7 +171,7 @@ public sealed class SqlCheckCaptureSubmissionRepository : ICheckCaptureSubmissio
     {
         const string sql = """
             SELECT 1
-            FROM dbo.RdcCheckDeposit
+            FROM [rdc].[CheckDeposit]
             WHERE RoutingNumber = @RoutingNumber
               AND CheckNumber = @CheckNumber
               AND Amount = @Amount
@@ -202,7 +202,7 @@ public sealed class SqlCheckCaptureSubmissionRepository : ICheckCaptureSubmissio
     {
         const string sql = """
             SELECT 1
-            FROM dbo.RdcCheckDeposit WITH (UPDLOCK, HOLDLOCK)
+            FROM [rdc].[CheckDeposit] WITH (UPDLOCK, HOLDLOCK)
             WHERE RoutingNumber = @RoutingNumber
               AND CheckNumber = @CheckNumber
               AND Amount = @Amount
@@ -231,7 +231,7 @@ public sealed class SqlCheckCaptureSubmissionRepository : ICheckCaptureSubmissio
     {
         const string sql = """
             SELECT 1
-            FROM dbo.RdcCheckDeposit
+            FROM [rdc].[CheckDeposit]
             WHERE ImageFingerprintSha256 = @ImageFingerprintSha256
               AND StatusTypeID IN (1, 2, 4);
             """;
@@ -253,7 +253,7 @@ public sealed class SqlCheckCaptureSubmissionRepository : ICheckCaptureSubmissio
     {
         const string sql = """
             SELECT 1
-            FROM dbo.RdcCheckDeposit WITH (UPDLOCK, HOLDLOCK)
+            FROM [rdc].[CheckDeposit] WITH (UPDLOCK, HOLDLOCK)
             WHERE ImageFingerprintSha256 = @ImageFingerprintSha256
               AND StatusTypeID IN (1, 2, 4);
             """;
@@ -280,7 +280,7 @@ public sealed class SqlCheckCaptureSubmissionRepository : ICheckCaptureSubmissio
         CancellationToken cancellationToken)
     {
         const string sql = """
-            INSERT INTO dbo.RdcCheckDeposit (
+            INSERT INTO [rdc].[CheckDeposit] (
                 BankingDate,
                 SiteID,
                 AccountOrderItemID,

@@ -9,7 +9,7 @@ namespace RDC_API.Infrastructure.Development;
 public static class LocalTestSessionBootstrap
 {
     /// <summary>
-    /// Returns session paths when <c>Development:DevLocalDb</c>, <c>DevLocalFileSave</c>, or <c>DevLogging</c> is true
+    /// Returns session paths when <c>Development:DevLocalJSON</c>, <c>DevLocalFileSave</c>, or <c>DevJSONLogging</c> is true
     /// and the host environment is Development; otherwise <c>null</c>.
     /// </summary>
     public static LocalTestSessionPaths? TryCreateSession(IHostEnvironment env, IConfiguration configuration)
@@ -17,20 +17,14 @@ public static class LocalTestSessionBootstrap
         var opts = configuration.GetSection(DevelopmentTestingOptions.SectionName).Get<DevelopmentTestingOptions>()
             ?? new DevelopmentTestingOptions();
 
-        var any = opts.DevLocalDb || opts.DevLocalFileSave || opts.DevLogging;
+        var any = opts.DevLocalJSON || opts.DevLocalFileSave || opts.DevJSONLogging;
         if (!any)
             return null;
 
         if (!env.IsDevelopment() && !string.Equals(env.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                "Development:DevLocalDb, DevLocalFileSave, or DevLogging is set but the environment is not Development. Remove these flags or set ASPNETCORE_ENVIRONMENT=Development.");
-        }
-
-        if (opts.DevLocalDb != opts.DevLocalFileSave && (opts.DevLocalDb || opts.DevLocalFileSave))
-        {
-            throw new InvalidOperationException(
-                "Development:DevLocalDb and Development:DevLocalFileSave must both be true or both false.");
+                "Development:DevLocalJSON, DevLocalFileSave, or DevJSONLogging is set but the environment is not Development. Remove these flags or set ASPNETCORE_ENVIRONMENT=Development.");
         }
 
         var sessionId = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);

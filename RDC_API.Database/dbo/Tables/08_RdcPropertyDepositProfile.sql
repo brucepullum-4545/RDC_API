@@ -1,6 +1,6 @@
 -- Per-location configuration for building WFED deposit files (type 61 credit, cash letters, ISN scope) and nightly processing.
 -- Aligns with WFED Reference Guide: credit account, routing, bundle method (large vs small), test vs production, ECE/vendor implementation fields.
-CREATE TABLE [dbo].[RdcPropertyDepositProfile]
+CREATE TABLE [rdc].[PropertyDepositProfile]
 (
     [RdcPropertyDepositProfileID] BIGINT IDENTITY(1, 1) NOT NULL,
     [RecordCreatedUtc] DATETIME2 NOT NULL CONSTRAINT [DF_RdcPropertyDepositProfile_RecordCreatedUtc] DEFAULT (SYSUTCDATETIME()),

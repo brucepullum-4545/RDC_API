@@ -9,7 +9,7 @@ using RDC_API.Application.Wfed.Batch;
 namespace RDC_API.Infrastructure.Wfed;
 
 /// <summary>
-/// Production status transitions on <c>dbo.RdcCheckDeposit</c> for the WFED cutoff pipeline.
+/// Production status transitions on <c>rdc.CheckDeposit</c> for the WFED cutoff pipeline.
 /// </summary>
 public sealed class SqlWfedDepositLifecycleRepository : IWfedDepositLifecycleRepository
 {
@@ -46,7 +46,7 @@ public sealed class SqlWfedDepositLifecycleRepository : IWfedDepositLifecycleRep
             .ConfigureAwait(false);
 
         const string sql = """
-            UPDATE dbo.RdcCheckDeposit
+            UPDATE [rdc].[CheckDeposit]
             SET StatusTypeID = @Processing,
                 LastUpdate = SYSUTCDATETIME()
             WHERE RdcCheckDepositID IN @Ids
@@ -88,7 +88,7 @@ public sealed class SqlWfedDepositLifecycleRepository : IWfedDepositLifecycleRep
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
         const string sql = """
-            UPDATE dbo.RdcCheckDeposit
+            UPDATE [rdc].[CheckDeposit]
             SET StatusTypeID = @Deposited,
                 LastUpdate = SYSUTCDATETIME()
             WHERE RdcCheckDepositID IN @Ids
@@ -122,7 +122,7 @@ public sealed class SqlWfedDepositLifecycleRepository : IWfedDepositLifecycleRep
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
         const string sql = """
-            UPDATE dbo.RdcCheckDeposit
+            UPDATE [rdc].[CheckDeposit]
             SET StatusTypeID = @Queued,
                 LastUpdate = SYSUTCDATETIME()
             WHERE RdcCheckDepositID IN @Ids

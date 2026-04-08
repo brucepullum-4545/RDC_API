@@ -10,8 +10,7 @@ namespace RDC_API.Api.Controllers;
 
 /// <summary>
 /// Accepts check images and MICR data from property manager mobile clients for WFED processing.
-/// Images are uploaded as <c>multipart/form-data</c> (clients should send WFED-ready TIFF when possible).
-/// The API validates WFED Appendix B rules; if validation fails, it attempts server-side conversion to compliant TIFF before rejecting.
+/// Images are <c>multipart/form-data</c>. Clients may send PNG/JPEG or TIFF; the server converts non-TIFF (and non-compliant TIFF) to WFED Appendix B TIFF using the same logic as <see cref="ConvertToWfedTiffAsync"/>, then validates. Clients may alternatively call <see cref="ConvertToWfedTiffAsync"/> first and submit the returned TIFFs.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -37,7 +36,7 @@ public sealed class CheckCaptureController : BaseController
     }
 
     /// <summary>
-    /// Validates a captured check (MICR, property DDA, WFED Appendix B images). Images should be client-converted TIFF when possible; if not, the server may convert raster→TIFF to pass validation. Writes TIFFs under the property tree, inserts <c>RdcCheckDeposit</c>, and registers for downstream WFED file building.
+    /// Validates a captured check (MICR, property DDA, WFED Appendix B images). Normalizes each side to WFED TIFF when the upload is not TIFF-shaped or fails validation, then persists and enqueues. Writes TIFFs under the property tree, inserts <c>RdcCheckDeposit</c>, and registers for downstream WFED file building.
     /// </summary>
     [HttpPost]
     [Consumes("multipart/form-data")]
@@ -134,8 +133,8 @@ public sealed class CheckCaptureController : BaseController
     }
 
     /// <summary>
-    /// Converts a PNG/JPEG (or other raster) check photo to a WFED Appendix B TIFF (CCITT G4, bi-tonal, 200 DPI) and returns the file.
-    /// The response is validated with the same rules as submitted TIFFs; if validation fails, <c>400</c> is returned with errors.
+    /// Optional: converts a PNG/JPEG (or other decodable raster) to a WFED Appendix B TIFF (CCITT G4, bi-tonal, 200 DPI) and returns the bytes for client-side preview or storage. Submitting the same bytes to <see cref="SubmitAsync"/> is supported; submit also converts when clients do not call this endpoint first.
+    /// Response bytes are validated with the same rules as capture; if validation fails, <c>400</c> is returned with errors.
     /// </summary>
     [HttpPost("convert-to-wfed-tiff")]
     [Consumes("multipart/form-data")]

@@ -1,5 +1,5 @@
 -- Singleton application configuration (admin-maintained). Connection strings and identity remain in host config.
-CREATE TABLE [dbo].[RdcApplicationSettings]
+CREATE TABLE [rdc].[ApplicationSettings]
 (
     [RdcApplicationSettingsID] TINYINT NOT NULL,
     [FileStorageRootPath] NVARCHAR(2048) NOT NULL,

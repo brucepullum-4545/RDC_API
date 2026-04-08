@@ -95,6 +95,9 @@ public sealed class TiffCheckImageFormatValidator : ICheckImageFormatValidator
             if (bits == 8)
                 _logger.LogWarning("{Side} image is 8 bpp; WFED expects bi-tonal 1 bpp — verify with bank testing", side);
 
+            // G4 + bilevel photometric implies bi-tonal on the wire; decoders may surface RGB/RGBA pixel buffers with bpp 24/32.
+            var bitsForAppendixB = BitsPerPixelForAppendixB(bits, tiffMeta.Compression, tiffMeta.PhotometricInterpretation);
+
             var dpi = ResolveDpi(image.Metadata);
             if (dpi is null || !options.AllowedDpi.Contains(dpi.Value))
             {
@@ -107,7 +110,7 @@ public sealed class TiffCheckImageFormatValidator : ICheckImageFormatValidator
             var decoded = new WfedAppendixBDecodedSide(
                 isFront,
                 tiffBytes.Length,
-                bits,
+                bitsForAppendixB,
                 tiffMeta.Compression == TiffCompression.CcittGroup4Fax,
                 dpi.Value,
                 image.Width,
@@ -129,6 +132,27 @@ public sealed class TiffCheckImageFormatValidator : ICheckImageFormatValidator
         }
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Maps decoded pixel buffer bpp to values suitable for <see cref="WfedAppendixBValidation"/> when TIFF tags describe CCITT G4 bilevel data.
+    /// </summary>
+    private static int BitsPerPixelForAppendixB(
+        int decodedBitsPerPixel,
+        TiffCompression? compression,
+        TiffPhotometricInterpretation? photometric)
+    {
+        if (compression != TiffCompression.CcittGroup4Fax)
+            return decodedBitsPerPixel;
+
+        if (photometric is not TiffPhotometricInterpretation.WhiteIsZero
+            and not TiffPhotometricInterpretation.BlackIsZero)
+            return decodedBitsPerPixel;
+
+        if (decodedBitsPerPixel is 1 or 8)
+            return decodedBitsPerPixel;
+
+        return 1;
     }
 
     private static int? ResolveDpi(ImageMetadata metadata)

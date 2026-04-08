@@ -7,7 +7,7 @@ using RDC_API.Application.CheckCapture;
 namespace RDC_API.Infrastructure.CheckCapture;
 
 /// <summary>
-/// Loads <see cref="RdcApplicationSettings"/> from <c>dbo.RdcApplicationSettings</c> (id = 1) using Dapper.
+/// Loads <see cref="RdcApplicationSettings"/> from <c>rdc.ApplicationSettings</c> (id = 1) using Dapper.
 /// </summary>
 public sealed class SqlRdcApplicationSettingsRepository : IRdcApplicationSettingsRepository
 {
@@ -39,7 +39,7 @@ public sealed class SqlRdcApplicationSettingsRepository : IRdcApplicationSetting
                 [MinHeightInches],
                 [MaxHeightInches],
                 [MaxCheckAmount]
-            FROM [dbo].[RdcApplicationSettings]
+            FROM [rdc].[ApplicationSettings]
             WHERE [RdcApplicationSettingsID] = 1;
             """;
 
@@ -50,7 +50,7 @@ public sealed class SqlRdcApplicationSettingsRepository : IRdcApplicationSetting
         if (row is null)
         {
             _logger.LogWarning(
-                "dbo.RdcApplicationSettings has no row for id 1; seed the table for production. Using in-memory WFED defaults where applicable.");
+                "rdc.ApplicationSettings has no row for id 1; seed the table for production. Using in-memory WFED defaults where applicable.");
             return null;
         }
 

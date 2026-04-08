@@ -27,6 +27,9 @@ public static class WfedServiceCollectionExtensions
         IConfiguration configuration,
         IHostEnvironment hostEnvironment)
     {
+        var devOpts = configuration.GetSection(DevelopmentTestingOptions.SectionName).Get<DevelopmentTestingOptions>()
+            ?? new DevelopmentTestingOptions();
+
         services.Configure<WfedDepositFileStorageOptions>(
             configuration.GetSection(WfedDepositFileStorageOptions.SectionName));
         services.Configure<WfedScheduledCutoffOptions>(
@@ -44,7 +47,8 @@ public static class WfedServiceCollectionExtensions
             return sp.GetRequiredService<SqlWfedQueuedDepositRepository>();
         });
         services.AddScoped<SqlWfedQueuedDepositRepository>();
-        services.AddScoped<DevLocalWfedQueuedDepositRepository>();
+        if (DevelopmentTestingServiceCollectionExtensions.UseDevelopmentLocalStore(hostEnvironment, devOpts))
+            services.AddScoped<DevLocalWfedQueuedDepositRepository>();
 
         services.AddScoped<IWfedDepositLifecycleRepository>(sp =>
         {
@@ -55,7 +59,8 @@ public static class WfedServiceCollectionExtensions
             return sp.GetRequiredService<SqlWfedDepositLifecycleRepository>();
         });
         services.AddScoped<SqlWfedDepositLifecycleRepository>();
-        services.AddScoped<DevLocalWfedDepositLifecycleRepository>();
+        if (DevelopmentTestingServiceCollectionExtensions.UseDevelopmentLocalStore(hostEnvironment, devOpts))
+            services.AddScoped<DevLocalWfedDepositLifecycleRepository>();
 
         services.AddScoped<IWfedDepositArtifactPathResolver, WfedDepositArtifactPathResolver>();
         services.AddScoped<IWfedOutboundTransmissionLogRepository, NoOpWfedOutboundTransmissionLogRepository>();

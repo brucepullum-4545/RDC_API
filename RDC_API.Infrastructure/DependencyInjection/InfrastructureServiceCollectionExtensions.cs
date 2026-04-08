@@ -24,11 +24,12 @@ public static class InfrastructureServiceCollectionExtensions
     {
         services.AddScoped<IHealthRepository, HealthRepository>();
         services.AddScoped<IRdcApplicationSettingsRepository, SqlRdcApplicationSettingsRepository>();
+        services.AddScoped<IRdcPropertyDepositProfileRepository, SqlRdcPropertyDepositProfileRepository>();
         services.AddScoped<ICheckCapturePolicy, SqlCheckCapturePolicy>();
+        // DevLocalJSON: AddDevelopmentTestingInfrastructure re-registers JSON repos last (overrides SQL above).
         services.AddDevelopmentTestingInfrastructure(configuration, hostEnvironment, localTestSession);
         services.AddScoped<ICheckImageFormatValidator, TiffCheckImageFormatValidator>();
         services.AddScoped<IPropertyDepositAccountResolver, DatabasePropertyDepositAccountResolver>();
-        services.AddScoped<IRdcPropertyDepositProfileRepository, SqlRdcPropertyDepositProfileRepository>();
 
         services.AddWfedPipeline(configuration, hostEnvironment);
         return services;

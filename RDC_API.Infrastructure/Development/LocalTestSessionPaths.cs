@@ -18,6 +18,8 @@ public sealed class LocalTestSessionPaths
         TransmitDataDirectory = Path.Combine(sessionRoot, "TRANSMITDATA");
         ExpandedDataDirectory = Path.Combine(sessionRoot, "EXPANDEDDATA");
         RdcCheckDepositJsonPath = Path.Combine(SqlDataDirectory, "RdcCheckDeposit.json");
+        RdcApplicationSettingsJsonPath = Path.Combine(SqlDataDirectory, "RdcApplicationSettings.json");
+        RdcPropertyDepositProfileJsonPath = Path.Combine(SqlDataDirectory, "RdcPropertyDepositProfile.json");
         LegacyDepositsJsonPath = Path.Combine(SqlDataDirectory, "deposits.json");
         BuildOutputDirectory = Path.Combine(TransmitDataDirectory, "build");
     }
@@ -40,6 +42,12 @@ public sealed class LocalTestSessionPaths
 
     /// <summary>SQL-aligned local store (matches <c>dbo.RdcCheckDeposit</c> columns).</summary>
     public string RdcCheckDepositJsonPath { get; }
+
+    /// <summary>SQL-aligned local store (matches <c>dbo.RdcApplicationSettings</c> row id 1).</summary>
+    public string RdcApplicationSettingsJsonPath { get; }
+
+    /// <summary>SQL-aligned local store (matches <c>dbo.RdcPropertyDepositProfile</c> rows).</summary>
+    public string RdcPropertyDepositProfileJsonPath { get; }
 
     /// <summary>Previous filename; read once and migrated to <see cref="RdcCheckDepositJsonPath"/> on save.</summary>
     public string LegacyDepositsJsonPath { get; }

@@ -1,4 +1,4 @@
-MERGE INTO [dbo].[RdcApplicationSettings] AS [target]
+MERGE INTO [rdc].[ApplicationSettings] AS [target]
 USING (
     SELECT
         1 AS [RdcApplicationSettingsID],
